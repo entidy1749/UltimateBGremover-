@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>About — UltimateBGremover</title>
+<meta name="description" content="About UltimateBGremover, a free privacy-first background remover that runs in your browser." />
+<link rel="icon" href="favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="/">Ultimate<span>BG</span>remover</a>
+  <nav><a href="/">Tool</a><a href="/contact.html">Contact</a><a href="/privacy.html">Privacy</a></nav>
+</header>
+<main class="doc">
+  <h1>About UltimateBGremover</h1>
+  <p>UltimateBGremover is a free tool that removes the background from an image. The AI model runs entirely inside your web browser, so your photos are never uploaded to any server.</p>
+  <h2>Why browser-based?</h2>
+  <p>Most background removers send your image to a company's servers. We don't. That means better privacy for you and no running costs for us, so the tool can stay free.</p>
+  <h2>How it works</h2>
+  <p>We use an open-source AI segmentation model (U²-Net, Apache-2.0 licensed) running through ONNX Runtime Web. The first time you use the tool it downloads the model once, then caches it for next time.</p>
+  <h2>Limitations</h2>
+  <p>Browser-based processing handles products, portraits and logos well. Very fine hair, fur and translucent glass are harder and may need a dedicated cloud tool.</p>
+</main>
+<footer class="site-footer">
+  <nav><a href="/about.html">About</a><a href="/contact.html">Contact</a><a href="/privacy.html">Privacy</a></nav>
+  <p>&copy; <span id="y"></span> UltimateBGremover.</p>
+</footer>
+<script>document.getElementById('y').textContent=new Date().getFullYear();</script>
+</body>
+</html>
