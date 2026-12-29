@@ -13,13 +13,13 @@ ort.env.wasm.wasmPaths = ORT_BASE;
 ort.env.wasm.numThreads = 1;
 ort.env.wasm.proxy = false;
 
-// MODNet (Apache/MIT, commercial-safe) served same-origin so no CORS can block it.
+// U2-Net-p (Apache-2.0, commercial-safe) served same-origin so no CORS can block it.
 // Remote mirror kept as a fallback if the local file is ever missing.
 const MODEL_URLS = [
-  "models/modnet.onnx",
-  "https://huggingface.co/Xenova/modnet/resolve/main/onnx/model_quantized.onnx?download=true",
+  "models/u2netp.onnx",
+  "https://huggingface.co/tomjackson2023/rembg/resolve/main/u2netp.onnx?download=true",
 ];
-const MODEL_SIZE = 512; // MODNet works best around 512px
+const MODEL_SIZE = 320; // u2netp expects 320x320
 
 const els = {
   dropzone: document.getElementById("dropzone"),
@@ -120,24 +120,25 @@ function imageToTensor(img) {
 
   const size = MODEL_SIZE * MODEL_SIZE;
   const float = new Float32Array(size * 3);
-  // MODNet normalizes pixels to [-1, 1]: (p/255 - 0.5) / 0.5
+  // u2net normalization: ImageNet mean/std.
+  const mean = [0.485, 0.456, 0.406];
+  const std = [0.229, 0.224, 0.225];
   for (let i = 0; i < size; i++) {
-    float[i]            = (data[i * 4]     / 255 - 0.5) / 0.5;
-    float[size + i]     = (data[i * 4 + 1] / 255 - 0.5) / 0.5;
-    float[size * 2 + i] = (data[i * 4 + 2] / 255 - 0.5) / 0.5;
+    float[i]            = (data[i * 4]     / 255 - mean[0]) / std[0];
+    float[size + i]     = (data[i * 4 + 1] / 255 - mean[1]) / std[1];
+    float[size * 2 + i] = (data[i * 4 + 2] / 255 - mean[2]) / std[2];
   }
   return new ort.Tensor("float32", float, [1, 3, MODEL_SIZE, MODEL_SIZE]);
 }
 
-// Light contrast on the alpha matte: push near-0 to 0 and near-1 to 1 so the
-// background fully clears, while keeping soft edges (hair) smooth.
+// Map the 0..1 mask to alpha with a tight threshold band: clear background fully,
+// keep the subject fully, and leave only a thin smooth edge (minimal halo).
 function cleanAlpha(v) {
-  if (v < 0.05) return 0;
-  if (v > 0.95) return 255;
-  // gentle S-curve to firm up edges without hard-clipping
-  const t = (v - 0.05) / 0.9;
-  const s = t * t * (3 - 2 * t); // smoothstep
-  return Math.round(s * 255);
+  const LOW = 0.4, HIGH = 0.6;
+  if (v <= LOW) return 0;
+  if (v >= HIGH) return 255;
+  const t = (v - LOW) / (HIGH - LOW);
+  return Math.round(t * 255);
 }
 
 function maskToCanvas(maskData, w, h) {
@@ -146,7 +147,7 @@ function maskToCanvas(maskData, w, h) {
   const sctx = small.getContext("2d");
   const imgData = sctx.createImageData(MODEL_SIZE, MODEL_SIZE);
 
-  // MODNet output is a clean 0..1 alpha matte; use it directly.
+  // u2netp output is already a 0..1 probability per pixel; threshold it.
   for (let i = 0; i < maskData.length; i++) {
     const a = cleanAlpha(maskData[i]);
     imgData.data[i * 4] = 255;
@@ -176,6 +177,18 @@ function applyMask(img, maskCanvas) {
 
   for (let i = 0; i < W * H; i++) {
     frame.data[i * 4 + 3] = mask[i * 4 + 3];
+  }
+
+  // Reduce dark halo on partial edge pixels by un-blending toward the subject color.
+  for (let i = 0; i < W * H; i++) {
+    const a = frame.data[i * 4 + 3];
+    if (a > 0 && a < 255) {
+      const k = Math.max(a / 255, 0.35);
+      for (let c = 0; c < 3; c++) {
+        const idx = i * 4 + c;
+        frame.data[idx] = Math.min(255, Math.round(frame.data[idx] / k));
+      }
+    }
   }
 
   ctx.putImageData(frame, 0, 0);
