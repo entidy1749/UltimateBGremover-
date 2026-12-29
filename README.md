@@ -42,7 +42,7 @@ Pick one:
 
 ## IMPORTANT before you monetize
 
-1. **Self-host the model.** `app.js` currently loads the `.onnx` model and ONNX runtime from public CDNs for convenience. For production, download `u2netp.onnx` and host it on **Cloudflare R2** (free: 10 GB storage, 10M reads/month, $0 egress), then update `MODEL_URL` in `app.js`. This avoids depending on someone else's host and avoids Cloudflare Pages' 25 MiB per-file limit for larger models.
+1. **Model hosting.** The model (`public/models/modnet.onnx`, MODNet quantized, ~6.4 MB) is committed to the repo and served same-origin, so no CORS can block it. The ONNX runtime loads from a public CDN. If you ever swap to a larger model (over Cloudflare Pages' 25 MiB per-file limit), host it on **Cloudflare R2** (free: 10 GB storage, 10M reads/month, $0 egress) and update `MODEL_URLS` in `app.js`.
 
 2. **Fill in the placeholders:**
    - `app.js` → `MODEL_URL` (your R2 URL once self-hosted).
@@ -54,7 +54,7 @@ Pick one:
 
 ## License note (read this)
 
-This project deliberately avoids `@imgly/background-removal` (AGPL-3.0), which requires you to open-source a commercial site or buy a license. It uses **U²-Net (Apache-2.0)** instead, which is fine for closed-source commercial use.
+This project deliberately avoids `@imgly/background-removal` (AGPL-3.0), which requires you to open-source a commercial site or buy a license. It uses **MODNet (Apache-2.0 / MIT)** instead, which is fine for closed-source commercial use. (Avoid BRIA RMBG-1.4 for a money-making site — it is non-commercial without a paid agreement.)
 
 ## Monetization order (fastest to money)
 
