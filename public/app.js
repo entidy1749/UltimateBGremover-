@@ -22,10 +22,19 @@ const els = {
   resultImg: document.getElementById("resultImg"),
   downloadBtn: document.getElementById("downloadBtn"),
   resetBtn: document.getElementById("resetBtn"),
-  year: document.getElementById("year"),
+  aboutToggle: document.getElementById("aboutToggle"),
+  about: document.getElementById("about"),
 };
 
-if (els.year) els.year.textContent = new Date().getFullYear();
+// About toggle (footer link reveals the about section).
+if (els.aboutToggle && els.about) {
+  els.aboutToggle.addEventListener("click", () => {
+    const show = els.about.hidden;
+    els.about.hidden = !show;
+    els.aboutToggle.setAttribute("aria-expanded", String(show));
+    if (show) els.about.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+}
 
 let session = null;
 let currentObjectUrls = [];

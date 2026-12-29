@@ -9,17 +9,21 @@
 <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-<main>
-  <section class="hero">
-    <h1>Background Remover</h1>
-    <p class="sub">Free. Private. Runs in your browser — your photos never get uploaded.</p>
-  </section>
+<header class="site-header">
+  <h1>ULTIMATEBGREMOVER</h1>
+</header>
 
-  <section class="tool">
+<main class="layout">
+  <!-- Left ad slot. Replace with your ad network code (e.g. AdSense) once approved. -->
+  <aside class="ad-col" aria-label="advertisement">
+    <div class="ad-slot">ad</div>
+  </aside>
+
+  <section class="center">
     <div id="dropzone" class="dropzone">
       <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp" hidden />
-      <p class="dz-title">Drop an image here, or <button type="button" id="browseBtn" class="link-btn">choose a file</button></p>
-      <p class="dz-note">PNG, JPG or WebP</p>
+      <p class="dz-title">Select / Drop</p>
+      <button type="button" id="browseBtn" class="link-btn">choose a file</button>
     </div>
 
     <div id="status" class="status" hidden>
@@ -43,18 +47,28 @@
         <button id="resetBtn" class="btn">Do another</button>
       </div>
     </div>
+
+    <p class="stored-note">Nothing Stored Locally</p>
   </section>
+
+  <!-- Right ad slot. Replace with your ad network code once approved. -->
+  <aside class="ad-col" aria-label="advertisement">
+    <div class="ad-slot">ad</div>
+  </aside>
 </main>
 
 <footer class="site-footer">
-  <div class="about">
-    <h2>About</h2>
-    <p>Our mission is to make a background remover that is free for everyone, with no sign-up and no uploads.</p>
-    <!-- Ko-fi placeholder. Replace href with your Ko-fi link later, then remove the hidden attribute. -->
-    <a id="kofi" class="kofi" href="#" target="_blank" rel="noopener" hidden>☕ Support on Ko-fi</a>
-  </div>
-  <p class="copy">&copy; <span id="year"></span> UltimateBGremover. Images processed locally in your browser.</p>
+  <button id="aboutToggle" class="corner-link left" aria-expanded="false">ABOUT</button>
+  <!-- Ko-fi placeholder. Replace href with your Ko-fi link later. -->
+  <a id="kofi" class="corner-link right" href="#" target="_blank" rel="noopener">KOFI</a>
 </footer>
+
+<section id="about" class="about-panel" hidden>
+  <h2>About</h2>
+  <p>UltimateBGremover removes image backgrounds for free, right inside your browser. Your photos are never uploaded, which is why the page says <strong>nothing is stored locally</strong> on our side — there is no server holding your images.</p>
+  <p>We show <strong>ads to keep the site running</strong>. Hosting a free tool still costs time and a little money, and ads cover that so the tool can stay free for everyone. If you want to go further, you can <strong>donate on Ko-fi</strong> — it is entirely optional.</p>
+  <p>This tool exists because <strong>free sites keep disappearing</strong>. Useful free tools get shut down, paywalled, or buried in sign-ups and watermarks. We built a version that runs on your own device, so it can stay simple, private, and free for as long as possible.</p>
+</section>
 
 <script type="module" src="app.js"></script>
 </body>
