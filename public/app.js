@@ -141,19 +141,45 @@ function cleanAlpha(v) {
   return Math.round(t * 255);
 }
 
-function maskToCanvas(maskData, w, h) {
-  const small = document.createElement("canvas");
-  small.width = MODEL_SIZE; small.height = MODEL_SIZE;
-  const sctx = small.getContext("2d");
-  const imgData = sctx.createImageData(MODEL_SIZE, MODEL_SIZE);
+// Remove isolated specks: a foreground pixel with almost no foreground neighbours
+// is noise; a background pixel surrounded by foreground is a pinhole to fill.
+function despeckle(alpha, n) {
+  const out = alpha.slice();
+  for (let y = 1; y < n - 1; y++) {
+    for (let x = 1; x < n - 1; x++) {
+      const i = y * n + x;
+      let fg = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (dx === 0 && dy === 0) continue;
+          if (alpha[(y + dy) * n + (x + dx)] > 127) fg++;
+        }
+      }
+      if (alpha[i] > 127 && fg <= 1) out[i] = 0;        // lone speck -> clear
+      else if (alpha[i] <= 127 && fg >= 7) out[i] = 255; // pinhole -> fill
+    }
+  }
+  return out;
+}
 
-  // u2netp output is already a 0..1 probability per pixel; threshold it.
-  for (let i = 0; i < maskData.length; i++) {
-    const a = cleanAlpha(maskData[i]);
+function maskToCanvas(maskData, w, h) {
+  const n = MODEL_SIZE;
+  const small = document.createElement("canvas");
+  small.width = n; small.height = n;
+  const sctx = small.getContext("2d");
+  const imgData = sctx.createImageData(n, n);
+
+  // u2netp output is a 0..1 probability per pixel; threshold it.
+  const alpha = new Uint8ClampedArray(n * n);
+  for (let i = 0; i < maskData.length; i++) alpha[i] = cleanAlpha(maskData[i]);
+
+  const clean = despeckle(alpha, n);
+
+  for (let i = 0; i < clean.length; i++) {
     imgData.data[i * 4] = 255;
     imgData.data[i * 4 + 1] = 255;
     imgData.data[i * 4 + 2] = 255;
-    imgData.data[i * 4 + 3] = a;
+    imgData.data[i * 4 + 3] = clean[i];
   }
   sctx.putImageData(imgData, 0, 0);
 
