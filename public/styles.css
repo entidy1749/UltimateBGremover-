@@ -145,6 +145,25 @@ body {
 .about-panel p { color: var(--muted); margin: 0 0 1rem; }
 .about-panel strong { color: var(--text); font-weight: 600; }
 
+.ai-toggle {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: .75rem;
+  line-height: 1;
+  padding: 0;
+}
+.ai-toggle:hover { border-color: var(--accent); color: var(--text); }
+.ai-note {
+  color: var(--muted);
+  font-size: .65rem;
+  margin: .5rem 0 0;
+  opacity: .7;
+}
+
 /* Mobile: stack ad columns below the tool */
 @media (max-width: 760px) {
   .layout {

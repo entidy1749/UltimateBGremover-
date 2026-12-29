@@ -4,7 +4,8 @@
 const ORT_VERSION = "1.19.2";
 const ORT_BASE = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`;
 
-const ort = await import(ORT_BASE + "ort.min.mjs");
+// WASM-only build: no WebGPU glue, fewer secondary imports to fail.
+const ort = await import(ORT_BASE + "ort.wasm.min.mjs");
 
 // Single-threaded, non-SIMD-threaded disabled -> loads ort-wasm-simd-threaded.* only,
 // no cross-origin-isolation (SharedArrayBuffer) needed.
@@ -12,8 +13,12 @@ ort.env.wasm.wasmPaths = ORT_BASE;
 ort.env.wasm.numThreads = 1;
 ort.env.wasm.proxy = false;
 
-// Self-host this file for production (Cloudflare R2). See README.
-const MODEL_URL = "https://huggingface.co/tomjackson2023/rembg/resolve/main/u2netp.onnx";
+// The model is served from this site itself (same origin) so no CORS can block it.
+// A remote mirror is kept as a fallback in case the local file is ever missing.
+const MODEL_URLS = [
+  "models/u2netp.onnx",
+  "https://huggingface.co/tomjackson2023/rembg/resolve/main/u2netp.onnx?download=true",
+];
 const MODEL_SIZE = 320;
 
 const els = {
@@ -41,6 +46,17 @@ if (els.aboutToggle && els.about) {
   });
 }
 
+// "Made by AI" reveal button.
+const aiToggle = document.getElementById("aiToggle");
+const aiNote = document.getElementById("aiNote");
+if (aiToggle && aiNote) {
+  aiToggle.addEventListener("click", () => {
+    const show = aiNote.hidden;
+    aiNote.hidden = !show;
+    aiToggle.setAttribute("aria-expanded", String(show));
+  });
+}
+
 let session = null;
 let currentObjectUrls = [];
 
@@ -56,11 +72,20 @@ function revokeUrls() {
 function trackUrl(url) { currentObjectUrls.push(url); return url; }
 
 async function fetchModel() {
-  // Fetch the model ourselves so we can report a clear error and show progress.
-  const res = await fetch(MODEL_URL);
-  if (!res.ok) throw new Error(`Could not download the AI model (HTTP ${res.status}).`);
-  const buf = await res.arrayBuffer();
-  return new Uint8Array(buf);
+  // Try each mirror in order; same-origin first so CORS can't block it.
+  let lastErr;
+  for (const url of MODEL_URLS) {
+    try {
+      const res = await fetch(url, { mode: "cors" });
+      if (!res.ok) { lastErr = new Error(`HTTP ${res.status} from ${url}`); continue; }
+      const buf = await res.arrayBuffer();
+      if (buf.byteLength < 100000) { lastErr = new Error(`File too small from ${url}`); continue; }
+      return new Uint8Array(buf);
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr || new Error("All model sources failed.");
 }
 
 async function loadModel() {
