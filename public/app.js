@@ -1,11 +1,16 @@
 // UltimateBGremover — client-side background removal.
 // Uses ONNX Runtime Web + U2-Net (Apache-2.0). Nothing is uploaded.
 
-import * as ort from "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/ort.min.mjs";
+const ORT_VERSION = "1.19.2";
+const ORT_BASE = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`;
 
-// Point the WASM/threads binaries at the same CDN version.
-ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/";
-ort.env.wasm.numThreads = 1; // avoid cross-origin-isolation requirement
+const ort = await import(ORT_BASE + "ort.min.mjs");
+
+// Single-threaded, non-SIMD-threaded disabled -> loads ort-wasm-simd-threaded.* only,
+// no cross-origin-isolation (SharedArrayBuffer) needed.
+ort.env.wasm.wasmPaths = ORT_BASE;
+ort.env.wasm.numThreads = 1;
+ort.env.wasm.proxy = false;
 
 // Self-host this file for production (Cloudflare R2). See README.
 const MODEL_URL = "https://huggingface.co/tomjackson2023/rembg/resolve/main/u2netp.onnx";
@@ -60,19 +65,23 @@ async function fetchModel() {
 
 async function loadModel() {
   if (session) return session;
+
+  // Stage 1: download the model file.
   setStatus("Loading AI model (first time only)…");
-  const modelBytes = await fetchModel();
-
-  const providers = [];
-  if (navigator.gpu) providers.push("webgpu");
-  providers.push("wasm");
-
+  let modelBytes;
   try {
-    session = await ort.InferenceSession.create(modelBytes, { executionProviders: providers });
+    modelBytes = await fetchModel();
   } catch (e) {
-    // Fall back to WASM only if WebGPU init failed.
-    console.warn("Provider init failed, retrying with wasm:", e);
+    console.error("Model download failed:", e);
+    throw new Error("Could not download the AI model. Check your connection and try again.");
+  }
+
+  // Stage 2: create the inference session (this loads the WASM runtime).
+  try {
     session = await ort.InferenceSession.create(modelBytes, { executionProviders: ["wasm"] });
+  } catch (e) {
+    console.error("Session create (wasm) failed:", e);
+    throw new Error("The AI runtime failed to start in this browser. Try Chrome or Edge, or disable strict/shield blockers.");
   }
   return session;
 }
@@ -155,7 +164,13 @@ async function removeBackground(file) {
   const input = imageToTensor(img);
   const feeds = {};
   feeds[session.inputNames[0]] = input;
-  const output = await session.run(feeds);
+  let output;
+  try {
+    output = await session.run(feeds);
+  } catch (e) {
+    console.error("Inference failed:", e);
+    throw new Error("The model could not process this image. Try a different file.");
+  }
   const mask = output[session.outputNames[0]].data;
 
   const maskCanvas = maskToCanvas(mask, img.naturalWidth, img.naturalHeight);
