@@ -130,17 +130,26 @@ function imageToTensor(img) {
   return new ort.Tensor("float32", float, [1, 3, MODEL_SIZE, MODEL_SIZE]);
 }
 
+// Sharpen the alpha edge: values well below LOW become fully transparent,
+// values above HIGH become fully opaque, and the band between is a smooth ramp.
+// This removes the muddy grey halo that a soft 0..1 mask leaves behind.
+function sharpenAlpha(v) {
+  const LOW = 0.35, HIGH = 0.65;
+  if (v <= LOW) return 0;
+  if (v >= HIGH) return 255;
+  const t = (v - LOW) / (HIGH - LOW); // 0..1
+  return Math.round(t * 255);
+}
+
 function maskToCanvas(maskData, w, h) {
   const small = document.createElement("canvas");
   small.width = MODEL_SIZE; small.height = MODEL_SIZE;
   const sctx = small.getContext("2d");
   const imgData = sctx.createImageData(MODEL_SIZE, MODEL_SIZE);
 
-  let min = Infinity, max = -Infinity;
-  for (const v of maskData) { if (v < min) min = v; if (v > max) max = v; }
-  const range = max - min || 1;
+  // u2netp output is already a 0..1 probability; use it directly (no min-max stretch).
   for (let i = 0; i < maskData.length; i++) {
-    const a = Math.round(((maskData[i] - min) / range) * 255);
+    const a = sharpenAlpha(maskData[i]);
     imgData.data[i * 4] = 255;
     imgData.data[i * 4 + 1] = 255;
     imgData.data[i * 4 + 2] = 255;
@@ -164,9 +173,27 @@ function applyMask(img, maskCanvas) {
   const maskCtx = maskCanvas.getContext("2d");
   const mask = maskCtx.getImageData(0, 0, out.width, out.height).data;
   const frame = ctx.getImageData(0, 0, out.width, out.height);
-  for (let i = 0; i < out.width * out.height; i++) {
+  const W = out.width, H = out.height;
+
+  for (let i = 0; i < W * H; i++) {
     frame.data[i * 4 + 3] = mask[i * 4 + 3];
   }
+
+  // Remove the dark fringe: on partially transparent edge pixels, "unmultiply"
+  // toward the subject by nudging RGB away from the (dark) background it blended with.
+  // Cheap decontamination: brighten edge pixels proportional to how transparent they are.
+  for (let i = 0; i < W * H; i++) {
+    const a = frame.data[i * 4 + 3];
+    if (a > 0 && a < 255) {
+      const k = a / 255;
+      // divide stored color by alpha (reverse of alpha-over-dark) and clamp
+      for (let c = 0; c < 3; c++) {
+        const idx = i * 4 + c;
+        frame.data[idx] = Math.min(255, Math.round(frame.data[idx] / Math.max(k, 0.25)));
+      }
+    }
+  }
+
   ctx.putImageData(frame, 0, 0);
   return out;
 }
